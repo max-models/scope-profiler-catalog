@@ -7,17 +7,25 @@ The files are written with scope-profiler's own writer, from a made-up model of 
 scales well and of one whose communication grows with the rank count. One run, ``turbulence``, also
 carries what a profile can hold beyond timings (tags, the source of a region, a line profile,
 LIKWID counters and Linux perf events), so every section of the report pages has something to show.
+
+The ``pic-strong`` case is laid out as ``scope-profiler jobs --upload`` leaves it in a results
+repository (``case_metadata.json``, ``run*/run_metadata.json``, ``run*/profiling_data.h5``): runs on
+two clusters, a failed run, a regression, a GPU variant, time per unit of work, a library's opt-in
+regions and MPI collectives, for the pages a real code's profiling jobs produce.
 """
 
 from __future__ import annotations
 
+import json
 import math
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
 from scope_profiler.h5writer import ProfilingWriter
 from scope_profiler.likwid_data import LikwidRegionResult
+from scope_profiler.mpi_wrappers import format_mpi_region
 from scope_profiler.perf_events import PerfEventTotals
 from scope_profiler.profile_manager import RankPayload
 
@@ -241,6 +249,257 @@ def write_run(
             )
 
 
+PIC_SCRIPT = """\\
+\\"\\"\\"A particle-in-cell step on markers, the script every run of the pic-strong case runs.\\"\\"\\"
+
+import argparse
+
+import scope_profiler as sp
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--profile-out")
+    parser.add_argument("--backend", default="numpy")
+    parser.add_argument("--markers", type=int, default=4_000_000)
+    args = parser.parse_args()
+    # mylib's regions are opt-in: only recorded because its tag is enabled here
+    sp.setup(enable_tags=["mylib"], profile_mpi_calls=True, file=args.profile_out)
+    state = initialise(args.markers, args.backend)
+    for _ in range(STEPS):
+        with sp.region("step"):
+            deposit(state)  # mylib.deposit
+            exchange_halos(state)  # mylib.halo_exchange
+            with sp.work(state.local_markers, "particle-steps"), sp.region("push"):
+                push(state)
+            state.comm.allreduce(state.energy)  # recorded as an MPI region
+    sp.finalize()
+
+
+if __name__ == "__main__":
+    main()
+"""
+
+#: The executions of the pic-strong case: (time, commit, cluster, speed of the machine, slowdown
+#: of the code, failed launch ids). The last run on raven got slower, the 2026-11-23 run on
+#: pitagora lost its np8 run to the time limit.
+PIC_EXECUTIONS = (
+    ("2026-11-02T21:04:11", "4f1c2a9e", "raven", 1.00, 1.00, ()),
+    ("2026-11-09T21:02:57", "7d03b6c1", "pitagora", 0.82, 1.00, ()),
+    ("2026-11-16T21:05:40", "9a58e0f4", "raven", 1.00, 0.98, ()),
+    ("2026-11-23T21:03:22", "b2e47d18", "pitagora", 0.82, 0.97, (4,)),
+    ("2026-11-30T21:06:05", "c61f9b03", "raven", 1.00, 1.24, ()),
+)
+#: The launches: (launch id, MPI ranks, backend).
+PIC_LAUNCHES = (
+    (1, 1, "numpy"),
+    (2, 2, "numpy"),
+    (3, 4, "numpy"),
+    (4, 8, "numpy"),
+    (5, 1, "cupy"),
+    (6, 2, "cupy"),
+    (7, 4, "cupy"),
+)
+PIC_STEPS = 8
+PIC_MARKERS = 4_000_000
+
+
+def _pic_rank_timelines(ranks, backend, speed, seed):
+    """Every rank's regions in a strong-scaling particle step, consistent across the ranks.
+
+    Each step deposits and exchanges halos (``mylib.*``, a library's opt-in regions), pushes the
+    rank's markers (``push``, with its work in particle-steps), then sums the energy in an
+    allreduce that every rank leaves together, once the slowest one has arrived: the waiting the
+    MPI section charges to the late rank.
+    """
+    rng = np.random.default_rng(seed)
+    local = PIC_MARKERS // ranks
+    push_ms = (0.18 if backend == "cupy" else 1.0) * 16.0 * speed / ranks
+    # rank 0 also writes the diagnostics, so it arrives late at every allreduce
+    imbalance = 1.0 + 0.12 * (np.arange(ranks) == 0) + 0.03 * rng.random(ranks)
+    names = (
+        "scope_profiler.session",
+        "setup",
+        "step",
+        "push",
+        "mylib.deposit",
+        "mylib.halo_exchange",
+    )
+    allreduce = format_mpi_region("allreduce", bytes=8, communicator=0)
+    calls = [{name: ([], []) for name in (*names, allreduce)} for _ in range(ranks)]
+    work = [[] for _ in range(ranks)]
+
+    def span(rank, name, start, length):
+        calls[rank][name][0].append(int(start))
+        calls[rank][name][1].append(int(start + length))
+        return start + length
+
+    clocks = np.full(ranks, 2.0 * MS)
+    for rank in range(ranks):
+        clocks[rank] = span(rank, "setup", clocks[rank], 6 * MS * speed)
+    for _ in range(PIC_STEPS):
+        arrive = np.empty(ranks)
+        starts = clocks.copy()
+        for rank in range(ranks):
+            clock = clocks[rank]
+            clock = span(rank, "mylib.deposit", clock, 0.35 * push_ms * MS)
+            if ranks > 1:
+                clock = span(
+                    rank, "mylib.halo_exchange", clock, 0.4 * math.log2(ranks) * MS
+                )
+            clock = span(rank, "push", clock, push_ms * imbalance[rank] * MS)
+            work[rank].append({"work": local, "work_unit": "particle-steps"})
+            arrive[rank] = clock
+        leave = arrive.max() + (
+            0.05 * math.log2(ranks) * MS if ranks > 1 else 0.01 * MS
+        )
+        for rank in range(ranks):
+            span(rank, allreduce, arrive[rank], leave - arrive[rank])
+            span(rank, "step", starts[rank], leave - starts[rank])
+            clocks[rank] = leave
+    for rank in range(ranks):
+        span(rank, "scope_profiler.session", 0, clocks[rank] + 1 * MS)
+    payloads = []
+    for rank in range(ranks):
+        regions = _spans(calls[rank])
+        if ranks == 1:
+            regions.pop(allreduce, None)
+        payloads.append(
+            RankPayload(
+                regions=regions,
+                likwid={},
+                likwid_environment={},
+                tags={
+                    "mylib.deposit": ("mylib",),
+                    "mylib.halo_exchange": ("mylib",),
+                    **(
+                        {}
+                        if ranks == 1
+                        else {allreduce: ("mpi", "mpi.kind:collective")}
+                    ),
+                },
+                event_metadata={"push": work[rank]},
+            )
+        )
+    return payloads
+
+
+def write_pic_case(root: Path) -> None:
+    """The pic-strong case, as ``scope-profiler jobs`` uploads it: one folder per execution."""
+    for number, (stamp, commit, cluster, speed, slowdown, failed) in enumerate(
+        PIC_EXECUTIONS
+    ):
+        time = datetime.fromisoformat(stamp)
+        token = time.strftime("%Y%m%dT%H%M%SZ")
+        folder = root / f"{token}-{commit}-pic_strong"
+        (folder / "inputs").mkdir(parents=True, exist_ok=True)
+        (folder / "inputs" / "pic.py").write_text(PIC_SCRIPT)
+        packaged = []
+        for launch_id, ranks, backend in PIC_LAUNCHES:
+            nodes = max(1, ranks // 4)
+            info = {
+                "launch_id": launch_id,
+                "ntasks": ranks,
+                "nodes": nodes,
+                "args": ["--backend", backend],
+                "env": {"OMP_NUM_THREADS": "1"},
+                "metadata": {"backend": backend},
+                "cluster": cluster,
+                "scheduler": "slurm",
+                "job_id": 4_810_000 + 100 * number + launch_id,
+                "state": "COMPLETED",
+            }
+            if launch_id in failed:
+                packaged.append(
+                    {
+                        "launch_id": launch_id,
+                        "ntasks": ranks,
+                        "metadata": info["metadata"],
+                        "state": "TIMEOUT",
+                        "failed": True,
+                        "profiles": [],
+                        "log_tail": "slurmstepd: *** STEP CANCELLED DUE TO TIME LIMIT ***",
+                    }
+                )
+                continue
+            run = folder / f"run{launch_id:02d}"
+            run.mkdir(exist_ok=True)
+            metadata = {
+                "mpi_size": ranks,
+                "omp_num_threads": 1,
+                "num_nodes": nodes,
+                "total_cores": ranks,
+                "timestamp": f"{stamp}Z",
+                "scope_profiler_version": "sample",
+                "platform": "synthetic",
+                "chip_information": f"synthetic {cluster} node",
+            }
+            seed = 600 + 10 * number + launch_id
+            with ProfilingWriter(run / "profiling_data.h5", metadata) as writer:
+                for rank, payload in enumerate(
+                    _pic_rank_timelines(ranks, backend, speed * slowdown, seed)
+                ):
+                    writer.write_rank(rank, payload)
+            (run / "run_metadata.json").write_text(
+                json.dumps(
+                    {
+                        **info,
+                        "label": "pic_strong",
+                        "packaged_files": {
+                            "profiles": [f"{run.name}/profiling_data.h5"],
+                            "results": [],
+                        },
+                        "application_metadata": None,
+                    },
+                    indent=2,
+                )
+            )
+            packaged.append(
+                {
+                    "launch_id": launch_id,
+                    "ntasks": ranks,
+                    "metadata": info["metadata"],
+                    "folder": run.name,
+                    "run_metadata": f"{run.name}/run_metadata.json",
+                    "state": "COMPLETED",
+                    "profiles": [f"{run.name}/profiling_data.h5"],
+                }
+            )
+        case_metadata = {
+            "general_information": {
+                "label": "pic_strong",
+                "name": "Particle step, strong scaling",
+                "description": "Push, deposit, halo exchange and an energy allreduce.",
+                "time_date_utc": f"{stamp}+00:00",
+                "datetime_token": token,
+                "case_directory": "<case directory>",
+            },
+            "metadata": {"markers": PIC_MARKERS, "steps": PIC_STEPS},
+            "command": [
+                "python",
+                "{case_dir}/pic.py",
+                "--profile-out",
+                "{profile}",
+                "{args}",
+            ],
+            "inputs": ["inputs/pic.py"],
+            "scheduler": "slurm",
+            "hardware_information": {
+                "cluster": {"name": cluster},
+                "platform": "synthetic",
+                "machine": "x86_64",
+            },
+            "software_information": {
+                "git_commit": commit + "0" * 32,
+                "git_branch": "devel",
+                "scope_profiler_version": "sample",
+            },
+            "prepare": None,
+            "runs": packaged,
+        }
+        (folder / "case_metadata.json").write_text(json.dumps(case_metadata, indent=2))
+
+
 def main() -> int:
     DATA.mkdir(exist_ok=True)
     for ranks in (1, 2, 4, 8):
@@ -336,6 +595,9 @@ def main() -> int:
         seed=200,
         extras=True,
     )
+    # The runs of a profiling job, as `scope-profiler jobs --upload` puts them into a results
+    # repository shared by several codes: <code>/<case label>/<execution>/.
+    write_pic_case(DATA / "mycode" / "pic_strong")
     print(f"Wrote {len(list(DATA.rglob('*.h5')))} sample files to {DATA}")
     return 0
 

@@ -21,17 +21,18 @@ How it works:
 
 ## Use it
 
-A code that already has a docs site can put its catalogue there instead, as a "Profiling"
-section (`scope-profiler site --section profiling`); the guide page "A section of your docs" says
-how. For a site of its own, create a repository from this template, set `repo` (and `title`) in `docs/astro.config.mjs`,
-describe your runs in `catalogue.yaml`, replace the body of `scripts/fetch_data.sh` with the way
-your files arrive, and enable GitHub Pages (source: GitHub Actions). The guide on the site goes
-through it step by step.
+A code puts its catalogue into its own docs site, as a "Profiling" section
+(`scope-profiler site --section profiling`); the guide page "A section of your docs" says how,
+and this site is where those pages are developed and tested on synthetic runs. For a catalogue as
+a site of its own, create a repository from this template, set `repo` (and `title`) in
+`docs/astro.config.mjs`, describe your runs in `catalogue.yaml`, replace the body of
+`scripts/fetch_data.sh` with the way your files arrive, and enable GitHub Pages (source: GitHub
+Actions); the guide page "A site of its own" goes through it step by step.
 
 ## Develop
 
 ```bash
-make install     # uv sync, the npm packages, the pre-commit hooks
+make install     # uv sync with the dev extra, the npm packages, the pre-commit hooks
 make check       # validate catalogue.yaml and the files it lists
 make docs-dev    # fetch the data, write the pages, serve http://localhost:4321/scope-profiler-catalog/
 make docs-build  # the static site in docs/dist, as in CI

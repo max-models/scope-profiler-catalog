@@ -3,10 +3,14 @@ title: A section of your docs
 description: Put a code's profiling catalogue into its own documentation site instead of a site of its own.
 ---
 
-A catalogue does not need a site of its own. `scope-profiler site --section profiling` writes the
-same pages into `src/content/docs/profiling/` of any Astro/Starlight site, so a code's
-documentation can carry a "Profiling" section next to its guides and API reference. The
-components that draw the pages ship with scope-profiler and are copied in on every run.
+The usual place for a code's catalogue is its own documentation: `scope-profiler site --section
+profiling` writes the pages of this site into `src/content/docs/profiling/` of any
+Astro/Starlight site, so the docs carry a "Profiling" section next to the guides and the API
+reference. The components that draw the pages ship with scope-profiler and are copied in on
+every run. The case [Particle step, profiling jobs](/scope-profiler-catalog/catalogue/profiling-jobs/pic-strong/)
+of this site shows what such a section looks like: runs uploaded by profiling jobs on two
+clusters, over several weeks. For a catalogue as a site of its own, see
+[a site of its own](/scope-profiler-catalog/guide/use-this-template/).
 
 ## The results repository
 
@@ -61,7 +65,7 @@ path = "mycode/{label}"   # mycode/heat/<timestamp>-<commit>-heat/run01/profilin
    git -C data sparse-checkout set mycode
    ```
 
-3. The Python packages: `scope-profiler[pproc,site]` in the `docs` extra of `pyproject.toml`.
+3. The Python packages: `scope-profiler[pproc,site]>=0.9.0` in the `docs` extra of `pyproject.toml`.
 
 4. In `docs/`: the npm packages the components import,
 

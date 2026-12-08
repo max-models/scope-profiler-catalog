@@ -21,18 +21,12 @@ optional-dependencies.docs = [
   # the notebook tooling of the shared docs workflow installs a kernel even without notebooks
   "ipykernel",
   "numpy",
-  "scope-profiler[pproc,site]",
+  "scope-profiler[pproc,site]>=0.9.0",
 ]
 urls.Source = "https://github.com/max-models/scope-profiler-catalog"
 
 [tool.uv]
 package = false
-
-# `scope-profiler site` with the components it ships is not in a release yet: follow the
-# development branch, and drop this table once a scope-profiler release has it (then require
-# that version above).
-[tool.uv.sources]
-scope-profiler = { git = "https://github.com/max-models/scope-profiler", branch = "devel" }
 
 [tool.ruff]
 target-version = "py310"

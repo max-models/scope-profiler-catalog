@@ -41,6 +41,7 @@ data.
 ## Versions
 
 `docs/package.json` and `.github/workflows/docs.yml` pin the theme version, and `pyproject.toml`
-the scope-profiler version that has `scope-profiler site`. The charts are drawn with the
+requires scope-profiler 0.9.0 or newer from PyPI (the first release whose `scope-profiler site`
+ships the components and reads the folders of profiling jobs). The charts are drawn with the
 `@scope-profiler/plotly` package; use a version that supports the plot-data format your
 scope-profiler writes.

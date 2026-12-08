@@ -29,6 +29,23 @@ cases:
     executions:
       path: "data/poisson-nightly/{execution}/np*.h5"
 
+  - id: pic-strong
+    title: Particle step, profiling jobs
+    description: >-
+      Every week on two clusters, as `scope-profiler jobs --upload` leaves the runs in a results
+      repository. Runs are compared only with the same cluster's; the last run on raven got
+      slower, one run on pitagora hit its time limit, a GPU variant runs beside the CPU runs,
+      the push reports its work in particle-steps and mylib's opt-in regions are turned on.
+    group: Profiling jobs
+    tags: [cpu, gpu, mpi, strong-scaling, nightly]
+    code:
+      - {path: data/mycode/pic_strong/20261130T210605Z-c61f9b03-pic_strong/inputs/pic.py, label: pic.py}
+    # Every folder that `scope-profiler jobs --upload` pushed is an execution: its
+    # case_metadata.json gives the date, commit, branch, cluster and failed runs, and each run's
+    # run_metadata.json the launch metadata that names the variant (numpy or cupy).
+    executions:
+      path: "data/mycode/pic_strong/{execution}/run*/profiling_data.h5"
+
   - id: advection-weak
     title: Advection, weak scaling
     description: The problem grows with the number of MPI ranks.
