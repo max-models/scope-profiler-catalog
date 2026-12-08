@@ -1,10 +1,13 @@
 ---
-title: Use this template
-description: Fork the template, describe your runs and publish a profiling catalogue.
+title: A site of its own
+description: Fork the template, describe your runs and publish a profiling catalogue as a site of its own.
 ---
 
-This repository is a template, not a library: it is not published to PyPI. A simulation
-code forks it once and keeps it as the home of its profiling results.
+The usual home of a code's catalogue is a "Profiling" section of its own documentation (see
+[a section of your docs](/scope-profiler-catalog/guide/docs-section/)). A catalogue can also be
+a site of its own, for codes without a docs site or for runs of several codes together: this
+repository is a template for that. It is not a library and is not published to PyPI; fork it
+once and keep the fork as the home of the profiling results.
 
 ## 1. Fork it
 
@@ -36,7 +39,7 @@ reach the repository, and delete the sample script. See [data and the workflow](
 ## 4. Build it
 
 ```bash
-make install    # uv sync with the docs extra
+make install    # uv sync with the dev extra, the npm packages and the pre-commit hooks
 make docs-dev   # fetches the data, writes the pages, serves http://localhost:4321/scope-profiler-catalog/
 ```
 
@@ -49,7 +52,3 @@ the components that draw the pages from their data, in `docs/src/components/scop
 written by `scope-profiler site` and ignored by git; everything else is yours to change. The
 components ship with scope-profiler, so a newer scope-profiler brings the pages and their
 components up to date together.
-
-A catalogue does not need a site of its own: see
-[a section of your docs](/scope-profiler-catalog/guide/docs-section/) to put it into a code's
-documentation instead.

@@ -28,6 +28,7 @@ jobs:
       # fetch the profiling files, then write the catalogue pages and chart data
       pre-build: bash scripts/fetch_data.sh && uv run scope-profiler site catalogue.yaml -o docs
       smoke-paths: |
+        guide/docs-section/index.html
         guide/use-this-template/index.html
         catalogue/index.html
         catalogue/index.json
@@ -42,3 +43,7 @@ jobs:
         catalogue/solvers/vlasov-cpu-gpu/cpu-node/index.html
         catalogue/solvers/vlasov-cpu-gpu/cpu-node/files/cpu-node.yml
         catalogue/fields/turbulence/baseline/index.html
+        catalogue/profiling-jobs/pic-strong/index.html
+        catalogue/profiling-jobs/pic-strong/compare/index.html
+        catalogue/profiling-jobs/pic-strong/20261123t210322z-b2e47d18-pic-strong/index.html
+        catalogue/profiling-jobs/pic-strong/20261130t210605z-c61f9b03-pic-strong/np8-numpy/index.html

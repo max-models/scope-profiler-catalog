@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.10"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
@@ -3706,8 +3706,8 @@ wheels = [
 
 [[package]]
 name = "scope-profiler"
-version = "0.8.0"
-source = { git = "https://github.com/max-models/scope-profiler?branch=devel#186dd30df4dfaa09e41c8ce20c19ce9e7d54456d" }
+version = "0.9.0"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "h5py" },
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -3715,6 +3715,10 @@ dependencies = [
     { name = "numpy", version = "2.5.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "tabulate" },
     { name = "tomli", marker = "python_full_version < '3.11'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/f8/cb/f2d1cc3b70d86bb8068db76961e59f136ad76be1dc9361bb05ea9a1f8786/scope_profiler-0.9.0.tar.gz", hash = "sha256:ec0b15f593151145f871b74fec455596624e74da1444c612b06470b9bdb762e9", size = 811144, upload-time = "2026-12-02T16:45:59.675Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7f/4e/0396fa164bb8c9b2717dab9cd82bef5b09bfcf155ed7f5ad14d509a00d60/scope_profiler-0.9.0-py3-none-any.whl", hash = "sha256:b2f4197d55cfe4331bac26eb27e7db5f101bad69937ccff18a18ece87ddd724a", size = 912851, upload-time = "2026-12-02T16:45:57.898Z" },
 ]
 
 [package.optional-dependencies]
@@ -3775,7 +3779,7 @@ requires-dist = [
     { name = "numpy", marker = "extra == 'docs'" },
     { name = "pre-commit", marker = "extra == 'dev'" },
     { name = "ruff", marker = "extra == 'dev'" },
-    { name = "scope-profiler", extras = ["pproc", "site"], marker = "extra == 'docs'", git = "https://github.com/max-models/scope-profiler?branch=devel" },
+    { name = "scope-profiler", extras = ["pproc", "site"], marker = "extra == 'docs'", specifier = ">=0.9.0" },
     { name = "scope-profiler-catalog", extras = ["docs"], marker = "extra == 'dev'" },
 ]
 provides-extras = ["dev", "docs"]

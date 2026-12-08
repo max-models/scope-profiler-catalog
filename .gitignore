@@ -178,7 +178,3 @@ README_files/
 # profiling files fetched by scripts/fetch_data.sh
 /data/*
 !/data/README.md
-
-# A checkout of a profiling-data repository and the manifest made from it (scripts/import_profiling_data.py)
-profiling-data/
-catalogue.profiling-data.yaml

@@ -551,6 +551,40 @@ with sync_playwright() as playwright:
         "its numeric axis has",
         durations.locator(".chart-scale[data-axis-name=y]").is_visible(),
     )
+
+    # The runs of profiling jobs: executions on two clusters, a failed run, a regression, a
+    # GPU variant, time per unit of work and, on a run of several ranks, the MPI waits.
+    errors.clear()
+    jobs = f"{BASE}/catalogue/profiling-jobs/pic-strong"
+    page.goto(f"{jobs}/", wait_until="networkidle")
+    page.wait_for_timeout(2000)
+    text = page.inner_text("main")
+    check(
+        "the executions table lists every uploaded folder",
+        page.locator("table", has_text="c61f9b03").locator("tbody tr").count() >= 5,
+    )
+    check("both clusters are named", "raven" in text and "pitagora" in text)
+    check("the last run on raven is flagged slower", "slower than" in text)
+    check("the variants name the runs", "np4 · cupy" in text and "np4 · numpy" in text)
+    check(
+        "the push reports its work",
+        page.locator("summary", has_text="Time per unit of work").count() >= 1,
+    )
+    page.goto(f"{jobs}/20261123t210322z-b2e47d18-pic-strong/", wait_until="networkidle")
+    page.wait_for_timeout(1000)
+    text = page.inner_text("main")
+    check("a failed run is listed with its state", "np8 · numpy (TIMEOUT)" in text)
+    page.goto(
+        f"{jobs}/20261130t210605z-c61f9b03-pic-strong/np8-numpy/",
+        wait_until="networkidle",
+    )
+    page.wait_for_timeout(2000)
+    check(
+        "a run of several ranks has the MPI waits and what-if",
+        page.locator("h2, h3", has_text="MPI waits and what-if").count() == 1,
+    )
+    check("the late rank is blamed in push", "push" in page.inner_text("main"))
+    check("no script errors on the profiling-jobs pages", not errors, errors[:3])
     browser.close()
 
 print(f"\n{len(failures)} failure(s)" if failures else "\nall checks passed")

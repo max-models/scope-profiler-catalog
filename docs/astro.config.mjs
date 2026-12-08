@@ -12,7 +12,7 @@ export default defineDocs({
 	astro: { redirects: { '/': '/catalogue/' } },
 	nav: [
 		{ label: 'Catalogue', link: '/catalogue/' },
-		{ label: 'Guide', link: '/guide/use-this-template/' },
+		{ label: 'Guide', link: '/guide/docs-section/' },
 	],
 	sidebar: [
 		{
@@ -24,10 +24,10 @@ export default defineDocs({
 		{
 			label: 'Guide',
 			items: [
-				{ label: 'Use this template', slug: 'guide/use-this-template' },
+				{ label: 'A section of your docs', slug: 'guide/docs-section' },
 				{ label: 'The manifest', slug: 'guide/manifest' },
 				{ label: 'Data and the workflow', slug: 'guide/workflow' },
-				{ label: 'A section of your docs', slug: 'guide/docs-section' },
+				{ label: 'A site of its own', slug: 'guide/use-this-template' },
 			],
 		},
 	],
