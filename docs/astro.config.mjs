@@ -1,8 +1,8 @@
 // @ts-check
-// The shared max-models docs setup (@max-models/starlight-theme): served at
+// The shared max-models docs setup (@max-models/maxpages): served at
 // https://max-models.github.io/scope-profiler-catalog/. A fork changes `repo` (and `owner`, `title`
 // and `description`) here, and nothing else in this file.
-import { defineDocs } from '@max-models/starlight-theme';
+import { defineDocs } from '@max-models/maxpages';
 
 export default defineDocs({
 	repo: 'scope-profiler-catalog',
