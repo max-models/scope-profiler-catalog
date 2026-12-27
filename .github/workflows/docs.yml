@@ -7,8 +7,8 @@ name: Docs
 on:
   push:
     branches: ["main", "devel"]
+  # any base: a stacked pull request targets the branch below it
   pull_request:
-    branches: ["main", "devel"]
   workflow_dispatch:
 
 permissions:
@@ -47,3 +47,20 @@ jobs:
         catalogue/profiling-jobs/pic-strong/compare/index.html
         catalogue/profiling-jobs/pic-strong/20261123t210322z-b2e47d18-pic-strong/index.html
         catalogue/profiling-jobs/pic-strong/20261130t210605z-c61f9b03-pic-strong/np8-numpy/index.html
+
+  # The one check that a PR into devel requires: it fails unless every job above passed.
+  docs-ok:
+    if: always()
+    needs: [docs]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Check that every job passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          MAY_SKIP: ""
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e --arg skip "$MAY_SKIP" 'all(to_entries[];
+            .value.result == "success"
+            or (.value.result == "skipped" and (.key | IN($skip | split(" ")[]))))' > /dev/null
